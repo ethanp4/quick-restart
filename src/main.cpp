@@ -1,0 +1,211 @@
+#include "main.hpp"
+
+#include "GlobalNamespace/LevelCompletionResults.hpp"
+#include "GlobalNamespace/PauseController.hpp"
+#include "GlobalNamespace/PauseMenuManager.hpp"
+#include "GlobalNamespace/PrepareLevelCompletionResults.hpp"
+#include "GlobalNamespace/StandardLevelFailedController.hpp"
+#include "GlobalNamespace/StandardLevelGameplayManager.hpp"
+#include "GlobalNamespace/StandardLevelScenesTransitionSetupDataSO.hpp"
+#include "UnityEngine/InputSystem/InputAction.hpp"
+#include "UnityEngine/InputSystem/InputActionType.hpp"
+#include "UnityEngine/Time.hpp"
+#include "UnityEngine/XR/InputDevice.hpp"
+#include "UnityEngine/XR/InputDevices.hpp"
+#include "UnityEngine/XR/XRNode.hpp"
+#include "beatsaber-hook/shared/utils/hooking.hpp"
+#include "bsml/shared/BSML.hpp"
+#include "bsml/shared/BSML-Lite.hpp"
+#include "config.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+#include "scotland2/shared/modloader.h"
+
+constexpr float hapticAmplitude = 0.8f;
+constexpr float hapticDurationSeconds = 0.15f;
+
+static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
+
+static SafePtr<UnityEngine::InputSystem::InputAction> holdButtonAction;
+// The option holdButtonAction was created for, to know when the setting changed
+static HoldButtonOption const* holdButtonActionOption = nullptr;
+static bool isPauseMenuActive = false;
+// Pressing pause in the menu resumes like vanilla, but holding it through the resume animation still restarts
+static bool isResuming = false;
+// Modes without a restart button (multiplayer, campaign, etc.) shouldn't allow it either
+static bool canPauseRestart = false;
+static float heldSeconds = 0;
+// Set while the solo fail animation plays, cleared once it restarts
+static GlobalNamespace::StandardLevelFailedController* activeFailedController = nullptr;
+
+// The Input System isn't ready at late_load, so create the action the first time it's needed,
+// and recreate it if the button was changed in the settings since then
+static void CreateHoldButtonActionIfNeeded() {
+  auto const& option = GetHoldButtonOption();
+  if (holdButtonAction && holdButtonActionOption == &option) {
+    return;
+  }
+
+  if (holdButtonAction) {
+    holdButtonAction->Disable();
+    holdButtonAction->Dispose();
+  }
+  holdButtonAction = UnityEngine::InputSystem::InputAction::New_ctor(
+    "QuickRestartHold", UnityEngine::InputSystem::InputActionType::Button, option.bindingPath, nullptr, nullptr, nullptr
+  );
+  holdButtonAction->Enable();
+  holdButtonActionOption = &option;
+}
+
+// Returns true once the button has been held long enough, and sends the haptic pulse
+static bool UpdateHoldReachedRestart() {
+  if (!holdButtonAction->IsPressed()) {
+    heldSeconds = 0;
+    return false;
+  }
+
+  // Unscaled because the game may freeze time while paused
+  heldSeconds += UnityEngine::Time::get_unscaledDeltaTime();
+  if (heldSeconds < getConfig().HoldDurationSeconds.GetValue()) {
+    return false;
+  }
+
+  UnityEngine::XR::InputDevices::GetDeviceAtXRNode(holdButtonActionOption->hand)
+    .SendHapticImpulse(0, hapticAmplitude, hapticDurationSeconds);
+  return true;
+}
+
+MAKE_HOOK_MATCH(PauseMenuManager_ShowMenu, &GlobalNamespace::PauseMenuManager::ShowMenu, void, GlobalNamespace::PauseMenuManager* self) {
+  PauseMenuManager_ShowMenu(self);
+  CreateHoldButtonActionIfNeeded();
+  isPauseMenuActive = true;
+  isResuming = false;
+  canPauseRestart = self->_initData->showRestartButton;
+  heldSeconds = 0;
+}
+
+MAKE_HOOK_MATCH(
+  PauseMenuManager_StartResumeAnimation, &GlobalNamespace::PauseMenuManager::StartResumeAnimation, void, GlobalNamespace::PauseMenuManager* self
+) {
+  PauseMenuManager_StartResumeAnimation(self);
+  isResuming = true;
+}
+
+MAKE_HOOK_MATCH(
+  PauseMenuManager_HandleResumeFromPauseAnimationDidFinish,
+  &GlobalNamespace::PauseMenuManager::HandleResumeFromPauseAnimationDidFinish,
+  void,
+  GlobalNamespace::PauseMenuManager* self
+) {
+  PauseMenuManager_HandleResumeFromPauseAnimationDidFinish(self);
+  isPauseMenuActive = false;
+  isResuming = false;
+}
+
+MAKE_HOOK_MATCH(PauseMenuManager_Update, &GlobalNamespace::PauseMenuManager::Update, void, GlobalNamespace::PauseMenuManager* self) {
+  PauseMenuManager_Update(self);
+
+  // The menu stops updating once resuming starts, so the resume part is counted in StandardLevelGameplayManager_Update
+  if (!isPauseMenuActive || isResuming || !canPauseRestart || !UpdateHoldReachedRestart()) {
+    return;
+  }
+
+  logger.info("Hold restart triggered in pause menu");
+  isPauseMenuActive = false;
+  self->RestartButtonPressed();
+}
+
+// Only the solo controller, campaign and multiplayer have their own fail controllers
+MAKE_HOOK_MATCH(
+  StandardLevelFailedController_HandleLevelFailed,
+  &GlobalNamespace::StandardLevelFailedController::HandleLevelFailed,
+  void,
+  GlobalNamespace::StandardLevelFailedController* self
+) {
+  StandardLevelFailedController_HandleLevelFailed(self);
+  CreateHoldButtonActionIfNeeded();
+  activeFailedController = self;
+  heldSeconds = 0;
+}
+
+// The pause menu and fail controller stop updating during their animations, so count the hold here
+MAKE_HOOK_MATCH(
+  StandardLevelGameplayManager_Update, &GlobalNamespace::StandardLevelGameplayManager::Update, void, GlobalNamespace::StandardLevelGameplayManager* self
+) {
+  StandardLevelGameplayManager_Update(self);
+
+  if (isResuming) {
+    if (!canPauseRestart || !UpdateHoldReachedRestart()) {
+      return;
+    }
+    logger.info("Hold restart triggered during resume animation");
+    isPauseMenuActive = false;
+    isResuming = false;
+    self->_pauseController->Restart();
+    return;
+  }
+
+  if (!activeFailedController || self->_gameState != GlobalNamespace::StandardLevelGameplayManager_GameState::Failed ||
+      !UpdateHoldReachedRestart()) {
+    return;
+  }
+
+  logger.info("Hold restart triggered during fail animation");
+  auto* const failedController = activeFailedController;
+  activeFailedController = nullptr;
+
+  // Stop the fail coroutine so it doesn't also finish the level into the results screen,
+  // then finish it as a failed attempt that restarts, like the game's auto restart setting
+  failedController->StopAllCoroutines();
+  auto* const results = failedController->_prepareLevelCompletionResults->FillLevelCompletionResults(
+    GlobalNamespace::LevelCompletionResults_LevelEndStateType::Failed, GlobalNamespace::LevelCompletionResults_LevelEndAction::Restart
+  );
+  failedController->_standardLevelSceneSetupData->Finish(results);
+}
+
+static void SettingsDidActivate(HMUI::ViewController* self, bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
+  if (!firstActivation) {
+    return;
+  }
+
+  // BSML's dropdown takes a mutable span of labels
+  static auto holdButtonLabels = [] {
+    std::array<std::string_view, holdButtonOptions.size()> labels;
+    for (size_t index = 0; index < holdButtonOptions.size(); index++) {
+      labels[index] = holdButtonOptions[index].label;
+    }
+    return labels;
+  }();
+
+  auto* const container = BSML::Lite::CreateScrollableSettingsContainer(self->get_transform());
+  BSML::Lite::CreateDropdown(container->get_transform(), "Hold Button", GetHoldButtonOption().label, holdButtonLabels, [](StringW value) {
+    getConfig().HoldButton.SetValue(static_cast<std::string>(value));
+  });
+  BSML::Lite::CreateSliderSetting(
+    container->get_transform(),
+    "Hold Time (seconds)",
+    holdDurationStepSeconds,
+    getConfig().HoldDurationSeconds.GetValue(),
+    minHoldDurationSeconds,
+    maxHoldDurationSeconds,
+    [](float value) { getConfig().HoldDurationSeconds.SetValue(value); }
+  );
+}
+
+extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noexcept {
+  *info = modInfo.to_c();
+  getConfig().Init(modInfo);
+  BSML::Init();
+  BSML::Register::RegisterMainMenu("osu! Quick Restart", "osu! Quick Restart", "Hold a button to restart the song", SettingsDidActivate);
+  logger.info("Completed setup!");
+}
+
+extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
+  il2cpp_functions::Init();
+  INSTALL_HOOK(logger, PauseMenuManager_ShowMenu);
+  INSTALL_HOOK(logger, PauseMenuManager_StartResumeAnimation);
+  INSTALL_HOOK(logger, PauseMenuManager_HandleResumeFromPauseAnimationDidFinish);
+  INSTALL_HOOK(logger, PauseMenuManager_Update);
+  INSTALL_HOOK(logger, StandardLevelFailedController_HandleLevelFailed);
+  INSTALL_HOOK(logger, StandardLevelGameplayManager_Update);
+  logger.info("Completed load!");
+}
