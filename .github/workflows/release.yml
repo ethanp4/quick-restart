@@ -1,0 +1,88 @@
+name: Release
+
+# Builds every game version branch and publishes them together as one release.
+# Lives on the default branch so the "Run workflow" button shows up on GitHub.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Mod version, e.g. 0.2.0"
+        required: true
+      notes:
+        description: "Release notes"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        # One branch per supported game version
+        game_version: ["1.40.8", "1.45.3"]
+
+    steps:
+      - uses: actions/checkout@v5
+        name: Checkout
+        with:
+          ref: ${{ matrix.game_version }}
+
+      - name: Setup QPM
+        uses: Fernthedev/qpm-action@v1
+        with:
+          workflow_token: ${{ secrets.GITHUB_TOKEN }}
+          restore: true
+          resolve_ndk: true
+          cache: true
+
+      # Restore again after the edit so the compiled-in VERSION matches too
+      - name: Set version
+        env:
+          MOD_VERSION: ${{ inputs.version }}
+        run: |
+          qpm package edit --version "${MOD_VERSION#v}"
+          qpm restore
+
+      - name: Build & Create QMOD
+        run: qpm qmod zip
+
+      - name: Rename QMOD
+        run: mv osuQuickRestart.qmod "osuQuickRestart_${{ matrix.game_version }}.qmod"
+
+      - name: Upload QMOD
+        uses: actions/upload-artifact@v6
+        with:
+          name: qmod_${{ matrix.game_version }}
+          path: osuQuickRestart_${{ matrix.game_version }}.qmod
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download QMODs
+        uses: actions/download-artifact@v6
+        with:
+          pattern: qmod_*
+          merge-multiple: true
+
+      - name: Get tag
+        id: tag
+        env:
+          MOD_VERSION: ${{ inputs.version }}
+        run: echo "TAG=v${MOD_VERSION#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.tag.outputs.TAG }}
+          name: ${{ steps.tag.outputs.TAG }}
+          target_commitish: ${{ github.event.repository.default_branch }}
+          body: ${{ inputs.notes }}
+          files: "*.qmod"
