@@ -1,7 +1,7 @@
 name: Build
 
 env:
-  module_id: osuquickrestart
+  module_id: quickrestart
 
 on:
   workflow_dispatch:
