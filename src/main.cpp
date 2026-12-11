@@ -1,23 +1,24 @@
 #include "main.hpp"
 
 #include "GlobalNamespace/LevelCompletionResults.hpp"
+#include "GlobalNamespace/LevelCompletionResultsBase.hpp"
 #include "GlobalNamespace/PauseController.hpp"
 #include "GlobalNamespace/PauseMenuManager.hpp"
 #include "GlobalNamespace/PrepareLevelCompletionResults.hpp"
 #include "GlobalNamespace/StandardLevelFailedController.hpp"
 #include "GlobalNamespace/StandardLevelGameplayManager.hpp"
-#include "GlobalNamespace/StandardLevelScenesTransitionSetupDataSO.hpp"
+#include "GlobalNamespace/StandardLevelScenesTransitionSetupData.hpp"
 #include "UnityEngine/InputSystem/InputAction.hpp"
 #include "UnityEngine/InputSystem/InputActionType.hpp"
 #include "UnityEngine/Time.hpp"
 #include "UnityEngine/XR/InputDevice.hpp"
 #include "UnityEngine/XR/InputDevices.hpp"
 #include "UnityEngine/XR/XRNode.hpp"
-#include "beatsaber-hook/shared/utils/hooking.hpp"
+#include "beatsaber-hook/shared/hooking.hpp"
 #include "bsml/shared/BSML.hpp"
 #include "bsml/shared/BSML-Lite.hpp"
 #include "config.hpp"
-#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+#include "beatsaber-hook/shared/safeptr.hpp"
 #include "scotland2/shared/modloader.h"
 
 constexpr float hapticAmplitude = 0.8f;
@@ -25,7 +26,7 @@ constexpr float hapticDurationSeconds = 0.15f;
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
 
-static SafePtr<UnityEngine::InputSystem::InputAction> holdButtonAction;
+static safe_ptr<UnityEngine::InputSystem::InputAction*> holdButtonAction;
 // The option holdButtonAction was created for, to know when the setting changed
 static HoldButtonOption const* holdButtonActionOption = nullptr;
 static bool isPauseMenuActive = false;
@@ -157,7 +158,7 @@ MAKE_HOOK_MATCH(
   // then finish it as a failed attempt that restarts, like the game's auto restart setting
   failedController->StopAllCoroutines();
   auto* const results = failedController->_prepareLevelCompletionResults->FillLevelCompletionResults(
-    GlobalNamespace::LevelCompletionResults_LevelEndStateType::Failed, GlobalNamespace::LevelCompletionResults_LevelEndAction::Restart
+    GlobalNamespace::LevelCompletionResultsBase_LevelEndStateType::Failed, GlobalNamespace::LevelCompletionResultsBase_LevelEndAction::Restart
   );
   failedController->_standardLevelSceneSetupData->Finish(results);
 }
@@ -200,7 +201,7 @@ extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noe
 }
 
 extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
-  il2cpp_functions::Init();
+  i2c::functions::initialize();
   INSTALL_HOOK(logger, PauseMenuManager_ShowMenu);
   INSTALL_HOOK(logger, PauseMenuManager_StartResumeAnimation);
   INSTALL_HOOK(logger, PauseMenuManager_HandleResumeFromPauseAnimationDidFinish);
