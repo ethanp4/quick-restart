@@ -51,13 +51,13 @@ jobs:
         run: qpm qmod zip
 
       - name: Rename QMOD
-        run: mv osuQuickRestart.qmod "osuQuickRestart_${{ matrix.game_version }}.qmod"
+        run: mv QuickRestart.qmod "QuickRestart_${{ matrix.game_version }}.qmod"
 
       - name: Upload QMOD
         uses: actions/upload-artifact@v6
         with:
           name: qmod_${{ matrix.game_version }}
-          path: osuQuickRestart_${{ matrix.game_version }}.qmod
+          path: QuickRestart_${{ matrix.game_version }}.qmod
           if-no-files-found: error
 
   release:

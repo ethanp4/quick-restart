@@ -4,11 +4,11 @@
   "sharedDir": "shared",
   "dependenciesDir": "extern",
   "info": {
-    "name": "osu! Quick Restart",
-    "id": "osuquickrestart",
+    "name": "Quick Restart",
+    "id": "quickrestart",
     "version": "0.1.0",
     "additionalData": {
-      "overrideSoName": "libosuquickrestart.so",
+      "overrideSoName": "libquickrestart.so",
       "cmake": true
     }
   },
@@ -40,7 +40,7 @@
       "."
     ],
     "qmodIncludeFiles": [],
-    "qmodOutput": "./osuQuickRestart.qmod"
+    "qmodOutput": "./QuickRestart.qmod"
   },
   "dependencies": [
     {
