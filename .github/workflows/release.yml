@@ -50,6 +50,18 @@ jobs:
       - name: Build & Create QMOD
         run: qpm qmod zip
 
+      # Skipped when the branch is already on this version, e.g. when re-running a release
+      - name: Commit version
+        env:
+          MOD_VERSION: ${{ inputs.version }}
+        run: |
+          git add qpm.json qpm.shared.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bump version to ${MOD_VERSION#v}"
+          git push origin "HEAD:${{ matrix.game_version }}"
+
       - name: Rename QMOD
         run: mv QuickRestart.qmod "QuickRestart_${{ matrix.game_version }}.qmod"
 
