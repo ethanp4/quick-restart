@@ -53,6 +53,8 @@ static void CreateHoldButtonActionIfNeeded() {
   holdButtonAction = UnityEngine::InputSystem::InputAction::New_ctor(
     "QuickRestartHold", UnityEngine::InputSystem::InputActionType::Button, option.bindingPath, nullptr, nullptr, nullptr
   );
+  // Buttons ignore a press that started before Enable, so holding pause into the first pause menu wouldn't count
+  holdButtonAction->wantsInitialStateCheck = true;
   holdButtonAction->Enable();
   holdButtonActionOption = &option;
 }
