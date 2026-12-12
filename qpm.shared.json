@@ -7,7 +7,7 @@
     "info": {
       "name": "Quick Restart",
       "id": "quickrestart",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "url": null,
       "additionalData": {
         "overrideSoName": "libquickrestart.so",
