@@ -195,7 +195,7 @@ extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noe
   *info = modInfo.to_c();
   getConfig().Init(modInfo);
   BSML::Init();
-  BSML::Register::RegisterMainMenu("Quick Restart", "Quick Restart", "Hold a button to restart the song", SettingsDidActivate);
+  BSML::Register::RegisterMainMenu("Quick Restart", "Quick Restart", "Configure the quick restart button", SettingsDidActivate);
   logger.info("Completed setup!");
 }
 

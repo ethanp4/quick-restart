@@ -1,21 +1,24 @@
 # QuickRestart
 
-Hold the pause button to restart the song
+This mod enables quick restart functionality similar to osu!
+
+By default, hold the pause button for 0.25 seconds to restart on solo play at either: gameplay, pause menu, immediately after failing.
+
+The button and time are configurable in in-game mod settings
+
+## Installing 
+
+Upload the .qmod for your version on mbf or
+
+Download the release for your version and push via adb
+`adb push libquickrestart.so /sdcard/ModData/com.beatgames.beatsaber/Modloader/mods/libquickrestart.so`
 
 ## Building
 
-For a full introduction to Quest modding, visit the [BSMG Wiki](https://bsmg.wiki/modding/quest/intro.html).
-
-To just build, install [QPM](https://github.com/QuestPackageManager/QPM.CLI/releases/latest), [CMake](https://cmake.org/download/), [Ninja](https://github.com/ninja-build/ninja/releases/latest), the [Android NDK](https://developer.android.com/ndk/downloads), and [Python 3](https://www.python.org/downloads/), then run:
+See requirements at [BSMG Wiki](https://bsmg.wiki/modding/quest/intro.html)
 
 ```sh
 qpm ndk resolve
 qpm restore
 qpm qmod zip
 ```
-
-## Credits
-
-* [Metalit](https://github.com/Metalit), [Lauriethefish](https://github.com/Lauriethefish), [Fern](https://github.com/Fernthedev), [Bobby Shmurner](https://github.com/BobbyShmurner) for: [this template](https://github.com/Metalit/quest-mod-template)
-* [Metalit](https://github.com/Metalit), [Sc2ad](https://github.com/Sc2ad), [zoller27osu](https://github.com/zoller27osu), [jakibaki](https://github.com/jakibaki) for: [beatsaber-hook](https://github.com/QuestPackageManager/beatsaber-hook)
-* [Fern](https://github.com/Fernthedev) for: [QPM](https://github.com/QuestPackageManager/QPM.CLI), [bs-cordl](https://github.com/QuestPackageManager/bs-cordl), [paperlog](https://github.com/Fernthedev/paperlog)
