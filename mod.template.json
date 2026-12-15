@@ -6,7 +6,7 @@
   "author": "ethanp4",
   "packageId": "com.beatgames.beatsaber",
   "packageVersion": "1.40.8_7379",
-  "description": "Hold the pause button to restart the song",
+  "description": "Restart a song with the press of a button",
   "dependencies": [],
   "modFiles": [],
   "lateModFiles": [],
