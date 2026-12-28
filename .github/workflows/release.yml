@@ -22,8 +22,14 @@ jobs:
 
     strategy:
       matrix:
-        # One branch per supported game version
-        game_version: ["1.40.8", "1.45.3"]
+        # One branch per supported game version, with the QPM it builds with
+        include:
+          - game_version: "1.40.8"
+            qpm: qpm
+          - game_version: "1.45.3"
+            qpm: qpm
+          - game_version: "1.47.0"
+            qpm: qpm2
 
     steps:
       - uses: actions/checkout@v5
@@ -32,6 +38,7 @@ jobs:
           ref: ${{ matrix.game_version }}
 
       - name: Setup QPM
+        if: matrix.qpm == 'qpm'
         uses: Fernthedev/qpm-action@v1
         with:
           workflow_token: ${{ secrets.GITHUB_TOKEN }}
@@ -39,23 +46,38 @@ jobs:
           resolve_ndk: true
           cache: true
 
+      - name: Setup QPM2
+        if: matrix.qpm == 'qpm2'
+        uses: Fernthedev/qpm-action@v2
+        with:
+          workflow_token: ${{ secrets.GITHUB_TOKEN }}
+          restore: true
+          resolve_ndk: true
+          cache: true
+
       # Restore again after the edit so the compiled-in VERSION matches too
+      # Skipped when already on this version, since QPM2 reformats the file on every edit
       - name: Set version
         env:
           MOD_VERSION: ${{ inputs.version }}
+          QPM: ${{ matrix.qpm }}
         run: |
-          qpm package edit --version "${MOD_VERSION#v}"
-          qpm restore
+          version="${MOD_VERSION#v}"
+          current=$(jq -r '.info.version // .version' "$QPM.json")
+          if [ "$current" = "$version" ]; then exit 0; fi
+          "$QPM" package edit --version "$version"
+          "$QPM" restore
 
       - name: Build & Create QMOD
-        run: qpm qmod zip
+        run: ${{ matrix.qpm }} qmod zip
 
       # Skipped when the branch is already on this version, e.g. when re-running a release
       - name: Commit version
         env:
           MOD_VERSION: ${{ inputs.version }}
+          QPM: ${{ matrix.qpm }}
         run: |
-          git add qpm.json qpm.shared.json
+          git add "$QPM.json" "$QPM.shared.json"
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
