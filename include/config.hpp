@@ -14,11 +14,11 @@ struct HoldButtonOption {
   UnityEngine::XR::XRNode hand;
 };
 
-constexpr auto leftHand = UnityEngine::XR::XRNode::LeftHand;
-constexpr auto rightHand = UnityEngine::XR::XRNode::RightHand;
+inline constexpr auto leftHand = UnityEngine::XR::XRNode::LeftHand;
+inline constexpr auto rightHand = UnityEngine::XR::XRNode::RightHand;
 
 // Triggers and grips are last since they're also used to click UI and grab things
-constexpr std::array<HoldButtonOption, 13> holdButtonOptions{{
+inline constexpr std::array<HoldButtonOption, 13> holdButtonOptions{{
   {"Left Menu", "<XRController>{LeftHand}/{MenuButton}", leftHand},
   {"X", "<XRController>{LeftHand}/{PrimaryButton}", leftHand},
   {"Y", "<XRController>{LeftHand}/{SecondaryButton}", leftHand},
@@ -36,11 +36,11 @@ constexpr std::array<HoldButtonOption, 13> holdButtonOptions{{
 }};
 
 // The game pauses with this one
-constexpr HoldButtonOption const& menuButtonOption = holdButtonOptions[0];
+inline constexpr HoldButtonOption const& menuButtonOption = holdButtonOptions[0];
 
-constexpr float minHoldDurationSeconds = 0.1f;
-constexpr float maxHoldDurationSeconds = 1.0f;
-constexpr float holdDurationStepSeconds = 0.05f;
+inline constexpr float minHoldDurationSeconds = 0.1f;
+inline constexpr float maxHoldDurationSeconds = 1.0f;
+inline constexpr float holdDurationStepSeconds = 0.05f;
 
 DECLARE_CONFIG(Config) {
   CONFIG_VALUE(HoldButton, std::string, "Hold Button", std::string(holdButtonOptions[0].label));
