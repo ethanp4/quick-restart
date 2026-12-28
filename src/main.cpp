@@ -7,6 +7,7 @@
 #include "GlobalNamespace/StandardLevelFailedController.hpp"
 #include "GlobalNamespace/StandardLevelGameplayManager.hpp"
 #include "GlobalNamespace/StandardLevelScenesTransitionSetupDataSO.hpp"
+#include "System/Collections/IEnumerator.hpp"
 #include "UnityEngine/InputSystem/InputAction.hpp"
 #include "UnityEngine/InputSystem/InputActionType.hpp"
 #include "UnityEngine/Time.hpp"
@@ -33,6 +34,9 @@ static bool isPauseMenuActive = false;
 static bool isResuming = false;
 // Modes without a restart button (multiplayer, campaign, etc.) shouldn't allow it either
 static bool canPauseRestart = false;
+// Set once the button has been let go during a level, so still holding it after a restart
+// or from the menus doesn't restart right away
+static bool isGameplayHoldArmed = false;
 static float heldSeconds = 0;
 // Set while the solo fail animation plays, cleared once it restarts
 static GlobalNamespace::StandardLevelFailedController* activeFailedController = nullptr;
@@ -129,6 +133,44 @@ MAKE_HOOK_MATCH(
   heldSeconds = 0;
 }
 
+MAKE_HOOK_MATCH(
+  StandardLevelGameplayManager_Start,
+  &GlobalNamespace::StandardLevelGameplayManager::Start,
+  System::Collections::IEnumerator*,
+  GlobalNamespace::StandardLevelGameplayManager* self
+) {
+  CreateHoldButtonActionIfNeeded();
+  // Quitting from the pause menu or failing leaves these set from the last level
+  isPauseMenuActive = false;
+  isResuming = false;
+  isGameplayHoldArmed = false;
+  activeFailedController = nullptr;
+  heldSeconds = 0;
+  return StandardLevelGameplayManager_Start(self);
+}
+
+static void UpdateGameplayHold(GlobalNamespace::StandardLevelGameplayManager* self) {
+  // The menu button already pauses the game, and the pause menu counts the hold from there
+  if (holdButtonActionOption == &menuButtonOption || !self->_pauseController->_pauseMenuManager->_initData->showRestartButton) {
+    return;
+  }
+
+  if (!isGameplayHoldArmed) {
+    isGameplayHoldArmed = !holdButtonAction->IsPressed();
+    return;
+  }
+
+  if (!UpdateHoldReachedRestart()) {
+    return;
+  }
+
+  logger.info("Hold restart triggered during gameplay");
+  // The level keeps updating until the scene changes, so don't trigger again
+  isGameplayHoldArmed = false;
+  heldSeconds = 0;
+  self->_pauseController->Restart();
+}
+
 // The pause menu and fail controller stop updating during their animations, so count the hold here
 MAKE_HOOK_MATCH(
   StandardLevelGameplayManager_Update, &GlobalNamespace::StandardLevelGameplayManager::Update, void, GlobalNamespace::StandardLevelGameplayManager* self
@@ -143,6 +185,11 @@ MAKE_HOOK_MATCH(
     isPauseMenuActive = false;
     isResuming = false;
     self->_pauseController->Restart();
+    return;
+  }
+
+  if (!isPauseMenuActive && self->_gameState == GlobalNamespace::StandardLevelGameplayManager_GameState::Playing) {
+    UpdateGameplayHold(self);
     return;
   }
 
@@ -208,6 +255,7 @@ extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
   INSTALL_HOOK(logger, PauseMenuManager_HandleResumeFromPauseAnimationDidFinish);
   INSTALL_HOOK(logger, PauseMenuManager_Update);
   INSTALL_HOOK(logger, StandardLevelFailedController_HandleLevelFailed);
+  INSTALL_HOOK(logger, StandardLevelGameplayManager_Start);
   INSTALL_HOOK(logger, StandardLevelGameplayManager_Update);
   logger.info("Completed load!");
 }
