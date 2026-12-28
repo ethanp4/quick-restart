@@ -3,7 +3,7 @@
   "config": {
     "configVersion": "2.0.0",
     "id": "quickrestart",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "additionalData": {
       "description": "Restart the song with the press of a button",
       "author": "ethanp4",
