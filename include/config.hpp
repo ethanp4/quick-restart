@@ -35,6 +35,9 @@ constexpr std::array<HoldButtonOption, 13> holdButtonOptions{{
   {"Right Grip", "<XRController>{RightHand}/{GripButton}", rightHand},
 }};
 
+// The game pauses with this one
+constexpr HoldButtonOption const& menuButtonOption = holdButtonOptions[0];
+
 constexpr float minHoldDurationSeconds = 0.1f;
 constexpr float maxHoldDurationSeconds = 1.0f;
 constexpr float holdDurationStepSeconds = 0.05f;
