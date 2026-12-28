@@ -1,15 +1,17 @@
 {
   "_QPVersion": "0.1.1",
-  "name": "${mod_name}",
+  "name": "Quick Restart",
   "id": "${mod_id}",
   "version": "${version}",
   "author": "ethanp4",
   "packageId": "com.beatgames.beatsaber",
-  "packageVersion": "1.45.3_30054",
+  "packageVersion": "1.47.0_38915",
   "description": "Restart the song with the press of a button",
   "dependencies": [],
   "modFiles": [],
-  "lateModFiles": [],
+  "lateModFiles": [
+    "libquickrestart.so"
+  ],
   "libraryFiles": [],
   "fileCopies": []
 }

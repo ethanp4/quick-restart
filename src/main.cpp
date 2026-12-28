@@ -14,12 +14,12 @@
 #include "UnityEngine/XR/InputDevice.hpp"
 #include "UnityEngine/XR/InputDevices.hpp"
 #include "UnityEngine/XR/XRNode.hpp"
-#include "beatsaber-hook/shared/hooking.hpp"
-#include "bsml/shared/BSML.hpp"
-#include "bsml/shared/BSML-Lite.hpp"
+#include "beatsaber-hook/hooking.hpp"
+#include "bsml/BSML.hpp"
+#include "bsml/BSML-Lite.hpp"
 #include "config.hpp"
-#include "beatsaber-hook/shared/safeptr.hpp"
-#include "scotland2/shared/modloader.h"
+#include "beatsaber-hook/safeptr.hpp"
+#include "scotland2/modloader.h"
 
 constexpr float hapticAmplitude = 0.8f;
 constexpr float hapticDurationSeconds = 0.15f;

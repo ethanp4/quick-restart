@@ -12,12 +12,12 @@ Download the .qmod and install via mbf
 
 ## Building
 
-See requirements at [BSMG Wiki](https://bsmg.wiki/modding/quest/intro.html)
+See requirements at [BSMG Wiki](https://bsmg.wiki/modding/quest/intro.html). This branch needs [QPM2](https://github.com/QuestPackageManager/QPM.CLI/releases/tag/bleeding2)
 
 ```sh
-qpm ndk resolve
-qpm restore
-qpm qmod zip
+qpm2 ndk resolve -d
+qpm2 restore
+qpm2 qmod zip
 ```
 
 ## Credits

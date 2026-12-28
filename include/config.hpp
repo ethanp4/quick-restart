@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "UnityEngine/XR/XRNode.hpp"
-#include "config-utils/shared/config-utils.hpp"
+#include "config-utils/config-utils.hpp"
 
 struct HoldButtonOption {
   std::string_view label;

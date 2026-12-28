@@ -28,8 +28,8 @@ jobs:
           submodules: true
           lfs: true
 
-      - name: Setup QPM
-        uses: Fernthedev/qpm-action@v1
+      - name: Setup QPM2
+        uses: Fernthedev/qpm-action@v2
         with:
           workflow_token: ${{ secrets.GITHUB_TOKEN }}
           restore: true
@@ -39,7 +39,7 @@ jobs:
       - name: Build & Create QMOD
         run: |
           cd ${GITHUB_WORKSPACE}
-          qpm qmod zip
+          qpm2 qmod zip
 
       - name: Get Output Names
         id: names
